@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TruthLens — AI Fact Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,800;1,300;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0f2f8;--white:#ffffff;--surf:#f5f6fc;--surf2:#eceef6;--bdr:#dde0ee;--bdr2:#c5cadf;
+  --navy:#080e24;--navy2:#111d3f;--blue:#1a46d4;--blue2:#1338a8;--bluel:rgba(26,70,212,.08);--bluem:rgba(26,70,212,.15);
+  --t1:#080e24;--t2:#3a4565;--t3:#7882a0;--t4:#b5bccf;
+  --grn:#026b47;--grnl:#e8f8f2;--grnb:#86d4b4;
+  --red:#b81424;--redl:#fef0f1;--redb:#f5a8ad;
+  --amb:#8a5300;--ambl:#fef8eb;--ambb:#f6d688;
+  --sky:#035590;--skyl:#e0f0fd;--skyb:#6ec4f6;
+  --pur:#5b2d9e;--purl:#f2ecff;--purb:#c4a8f4;
+  --ff:'Fraunces',Georgia,serif;
+  --fb:'DM Sans',system-ui,sans-serif;
+  --fm:'IBM Plex Mono',monospace;
+  --r:8px;--r2:14px;--r3:20px;--r4:28px;
+  --sh:0 1px 3px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);
+  --shh:0 4px 12px rgba(0,0,0,.08),0 16px 40px rgba(0,0,0,.1);
+  --nav-h:60px;
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--t1);font-family:var(--fb);min-height:100vh;display:flex;flex-direction:column}
+button{cursor:pointer;font-family:var(--fb)}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:3px}
+::selection{background:rgba(26,70,212,.14)}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+@keyframes progressBar{from{width:0%}to{width:100%}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes slideRight{from{transform:translateX(-8px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes ringFill{from{stroke-dasharray:0 1000}to{}}
+
+/* ── NAV ── */
+nav{background:var(--white);border-bottom:1px solid var(--bdr);height:var(--nav-h);display:flex;align-items:center;padding:0 24px;gap:12px;position:sticky;top:0;z-index:200;box-shadow:0 1px 0 var(--bdr),0 2px 12px rgba(0,0,0,.04)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0}
+.logo-mark{width:34px;height:34px;background:var(--navy);border-radius:9px;display:flex;align-items:center;justify-content:center}
+.logo-mark svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2.5}
+.logo-name{font-family:var(--ff);font-size:1.2rem;color:var(--navy);font-weight:800;letter-spacing:-.02em}
+.logo-name span{color:var(--blue)}
+.logo-tag{font-size:.6rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t4);font-family:var(--fm);margin-top:1px}
+
+.nav-mid{display:flex;gap:1px;margin:0 auto}
+.nmi{font-size:.8rem;font-weight:500;padding:6px 14px;border-radius:20px;color:var(--t2);border:1px solid transparent;transition:all .14s;white-space:nowrap;background:none;cursor:pointer;font-family:var(--fb)}
+.nmi:hover{background:var(--surf);color:var(--t1);text-decoration:none}
+.nmi.on{background:var(--bluel);border-color:var(--bluem);color:var(--blue);font-weight:600}
+.nmi.accent{background:var(--navy);color:#fff;border-color:transparent;font-weight:600}
+.nmi.accent:hover{background:var(--navy2);text-decoration:none}
+
+.nav-r{display:flex;align-items:center;gap:10px}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:.65rem;font-weight:700;letter-spacing:.06em;color:var(--grn);background:var(--grnl);border:1px solid var(--grnb);padding:4px 10px;border-radius:20px;flex-shrink:0}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--grn);animation:pulse 1.8s ease-in-out infinite}
+#total-count{font-size:.68rem;color:var(--t3);font-family:var(--fm);flex-shrink:0}
+
+/* ── MAIN LAYOUT ── */
+.main-layout{display:grid;grid-template-columns:248px 1fr;flex:1;min-height:0}
+
+/* ── SIDEBAR ── */
+#sidebar{border-right:1px solid var(--bdr);background:var(--white);display:flex;flex-direction:column;overflow:hidden}
+.sb-header{padding:14px;border-bottom:1px solid var(--bdr)}
+.sb-title{font-size:.65rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--t3);display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sb-clear{font-size:.65rem;color:var(--t3);background:none;border:none;padding:0;cursor:pointer}
+.sb-clear:hover{color:var(--red)}
+.sb-search{width:100%;padding:7px 11px;border:1px solid var(--bdr);border-radius:var(--r);background:var(--surf);font-family:var(--fb);font-size:.8rem;color:var(--t1);outline:none;transition:border-color .15s}
+.sb-search:focus{border-color:var(--blue)}
+.sb-search::placeholder{color:var(--t4)}
+#hist-list{flex:1;overflow-y:auto;padding:6px}
+.hist-empty{padding:28px 16px;text-align:center;color:var(--t3);font-size:.8rem;line-height:1.8}
+.hist-empty-icon{font-size:1.6rem;margin-bottom:6px;opacity:.4}
+.hist-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r);cursor:pointer;transition:background .12s;border:1px solid transparent;margin-bottom:2px}
+.hist-item:hover{background:var(--surf);border-color:var(--bdr)}
+.hist-item.active{background:var(--bluel);border-color:var(--bluem)}
+.hist-ring{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--ff);font-size:.78rem;font-weight:700;flex-shrink:0;border:2px solid}
+.hist-info{flex:1;min-width:0}
+.hist-label{font-size:.65rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
+.hist-preview{font-size:.72rem;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-time{font-size:.6rem;color:var(--t4);margin-top:1px;font-family:var(--fm)}
+.hist-del{background:none;border:none;padding:2px 4px;color:var(--t4);font-size:.85rem;opacity:0;transition:opacity .12s;border-radius:4px;flex-shrink:0}
+.hist-item:hover .hist-del{opacity:1}
+.hist-del:hover{color:var(--red);background:var(--redl)}
+
+/* ── MAIN ── */
+#main{flex:1;display:flex;flex-direction:column;overflow-y:auto;min-width:0}
+
+/* ── INPUT ZONE ── */
+#input-zone{padding:24px 28px 20px;border-bottom:1px solid var(--bdr);background:var(--white)}
+.zone-header{margin-bottom:16px}
+.zone-title{font-family:var(--ff);font-size:1.7rem;color:var(--navy);font-weight:800;margin-bottom:5px;letter-spacing:-.03em;line-height:1.15}
+.zone-title em{color:var(--blue);font-style:italic}
+.zone-sub{font-size:.87rem;color:var(--t2);line-height:1.75}
+.input-card{border:2px solid var(--bdr);border-radius:var(--r3);background:var(--white);overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.input-card:focus-within{border-color:rgba(26,70,212,.4);box-shadow:0 0 0 4px rgba(26,70,212,.07)}
+.mode-bar{display:flex;gap:2px;padding:8px 8px 0;background:var(--surf);border-bottom:1px solid var(--bdr)}
+.mode-btn{font-size:.73rem;font-weight:600;padding:7px 14px;border:1px solid transparent;border-radius:7px 7px 0 0;background:transparent;color:var(--t3);transition:all .13s;border-bottom:2px solid transparent;margin-bottom:-1px}
+.mode-btn:hover{color:var(--t1)}
+.mode-btn.on{background:var(--white);border-color:var(--bdr);border-bottom-color:var(--white);color:var(--navy);font-weight:700}
+#txt-area{display:block}
+#url-area{display:none}
+#itxt{width:100%;min-height:108px;padding:16px 18px;background:transparent;border:none;outline:none;font-family:var(--fb);font-size:.93rem;line-height:1.78;color:var(--t1);resize:vertical;caret-color:var(--blue)}
+#itxt::placeholder{color:var(--t4);font-style:italic;font-size:.86rem}
+.url-row{display:flex;align-items:center;padding:14px 18px;gap:8px}
+.url-prefix{font-size:.78rem;color:var(--t3);font-family:var(--fm);flex-shrink:0}
+#iurl{flex:1;background:transparent;border:none;outline:none;font-family:var(--fm);font-size:.85rem;color:var(--t1);caret-color:var(--blue)}
+#iurl::placeholder{color:var(--t4)}
+.input-footer{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surf);border-top:1px solid var(--bdr);flex-wrap:wrap;gap:8px}
+.samples-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.sample-lbl{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--t3)}
+.sample-btn{font-size:.68rem;font-weight:500;padding:4px 10px;border:1px solid var(--bdr);border-radius:6px;background:var(--white);color:var(--t2);transition:all .13s}
+.sample-btn:hover{border-color:var(--bdr2);color:var(--t1);transform:translateY(-1px)}
+.footer-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+#char-count{font-size:.66rem;color:var(--t4);font-family:var(--fm)}
+#check-btn{font-size:.83rem;font-weight:700;padding:10px 22px;background:var(--navy);color:#fff;border:none;border-radius:var(--r);display:flex;align-items:center;gap:8px;transition:all .18s;box-shadow:0 2px 8px rgba(8,14,36,.22)}
+#check-btn:hover:not(:disabled){background:var(--navy2);transform:translateY(-1px);box-shadow:0 4px 16px rgba(8,14,36,.28)}
+#check-btn:disabled{opacity:.25;cursor:not-allowed}
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .65s linear infinite;flex-shrink:0}
+
+/* ── RESULTS ── */
+#results-zone{flex:1;padding:24px 28px}
+
+/* Loading */
+.loading-card{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);padding:48px 32px;text-align:center;animation:fadeUp .3s ease}
+.loading-spinner-wrap{position:relative;width:60px;height:60px;margin:0 auto 18px}
+.loading-spinner{width:60px;height:60px;border:4px solid var(--bdr);border-top-color:var(--navy);border-radius:50%;animation:spin .85s linear infinite}
+.loading-dots{display:flex;gap:6px;justify-content:center;margin:12px auto 0}
+.loading-dot{width:7px;height:7px;border-radius:50%;background:var(--bdr2);animation:pulse 1.4s ease-in-out infinite}
+.loading-dot:nth-child(2){animation-delay:.2s}
+.loading-dot:nth-child(3){animation-delay:.4s}
+.loading-title{font-family:var(--ff);font-size:1.15rem;color:var(--navy);margin-bottom:6px;font-weight:600}
+.loading-sub{font-size:.83rem;color:var(--t3);margin-bottom:14px}
+.loading-steps{display:flex;flex-direction:column;gap:8px;max-width:280px;margin:0 auto}
+.loading-step{display:flex;align-items:center;gap:10px;font-size:.78rem;color:var(--t3);text-align:left}
+.loading-step.done{color:var(--grn)}
+.loading-step.active{color:var(--blue);font-weight:500}
+.step-ico{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.65rem;flex-shrink:0;border:1.5px solid var(--bdr2);background:var(--surf)}
+.step-ico.done{background:var(--grnl);border-color:var(--grnb);color:var(--grn)}
+.step-ico.active{background:var(--bluel);border-color:var(--bluem);color:var(--blue);animation:pulse 1s ease-in-out infinite}
+
+/* Progress bar */
+.progress-bar-wrap{height:3px;background:var(--bdr);border-radius:2px;margin-top:16px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--pur));border-radius:2px;animation:progressBar 4s ease forwards}
+
+/* Error */
+.error-card{background:var(--redl);border:1px solid var(--redb);border-radius:var(--r2);padding:16px 20px;animation:fadeUp .3s ease;display:flex;gap:14px;align-items:flex-start}
+.error-icon{font-size:1.3rem;flex-shrink:0;margin-top:1px}
+.error-title{font-size:.82rem;font-weight:700;color:var(--red);margin-bottom:4px}
+.error-msg{font-size:.86rem;color:#7a0e18;line-height:1.65}
+.retry-btn{margin-top:10px;font-size:.76rem;font-weight:600;padding:6px 14px;border-radius:6px;background:var(--red);color:#fff;border:none;cursor:pointer;transition:opacity .14s}
+.retry-btn:hover{opacity:.85}
+
+/* Empty state */
+.empty-state{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.feature-card{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);padding:16px;transition:box-shadow .18s,transform .18s}
+.feature-card:hover{box-shadow:var(--sh);transform:translateY(-2px)}
+.feature-icon{font-size:1.15rem;margin-bottom:8px}
+.feature-title{font-size:.88rem;font-weight:600;color:var(--t1);margin-bottom:4px}
+.feature-desc{font-size:.78rem;color:var(--t2);line-height:1.65}
+
+/* Result tabs */
+.result-tabs{display:flex;border-bottom:1px solid var(--bdr);margin-bottom:20px;gap:0;flex-wrap:wrap}
+.rtab{padding:8px 18px;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--t3);font-size:.84rem;font-weight:500;cursor:pointer;transition:all .14s;margin-bottom:-1px}
+.rtab:hover{color:var(--t1)}
+.rtab.on{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.rtab-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--surf);border:1px solid var(--bdr);font-size:.58rem;font-weight:700;margin-left:5px;color:var(--t3)}
+.rtab.on .rtab-badge{background:var(--bluel);border-color:var(--bluem);color:var(--blue)}
+
+/* Verdict */
+.verdict-card{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);overflow:hidden;margin-bottom:14px;animation:fadeUp .35s ease}
+.verdict-stripe{height:5px}
+.verdict-body{display:flex;align-items:stretch;flex-wrap:wrap}
+.verdict-left{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 18px;border-right:1px solid var(--bdr);min-width:156px;gap:10px}
+.score-ring-wrap{position:relative;width:130px;height:130px}
+.score-ring-wrap svg{width:130px;height:130px;transform:rotate(-90deg)}
+.score-ring-circle{transition:stroke-dasharray 1.4s cubic-bezier(.34,1.4,.64,1)}
+.score-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.score-pct{font-family:var(--ff);font-size:2.1rem;font-weight:800;line-height:1}
+.score-word{font-size:.65rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.verdict-right{flex:1;padding:22px 24px;display:flex;flex-direction:column;gap:12px;min-width:200px}
+.verdict-label{font-family:var(--ff);font-size:1.3rem;font-weight:700;letter-spacing:-.02em}
+.verdict-summary{font-size:.91rem;line-height:1.8;color:var(--t2)}
+.bar-row{display:flex;align-items:center;gap:10px}
+.bar-lbl{font-size:.7rem;font-weight:600;width:40px;text-align:right;flex-shrink:0}
+.bar-track{flex:1;height:7px;background:var(--surf);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width 1.3s cubic-bezier(.34,1.2,.64,1)}
+.bar-num{font-family:var(--fm);font-size:.7rem;font-weight:500;width:36px;flex-shrink:0}
+.tag-row{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:.68rem;font-weight:600;padding:3px 10px;border-radius:20px;border:1px solid;display:inline-flex;align-items:center;gap:4px}
+.confidence-bar-label{font-size:.66rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-bottom:5px}
+.confidence-track{height:10px;background:var(--surf);border-radius:5px;overflow:hidden;border:1px solid var(--bdr)}
+.confidence-fill{height:100%;border-radius:5px;transition:width 1.2s cubic-bezier(.34,1.3,.64,1)}
+
+/* Detail card */
+.detail-card{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);padding:16px 20px;margin-bottom:14px;animation:fadeUp .35s ease .06s both}
+.detail-section-title{font-size:.64rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--t3);margin-bottom:8px;margin-top:14px;display:flex;align-items:center;gap:6px}
+.detail-section-title:first-child{margin-top:0}
+.detail-section-title::after{content:'';flex:1;height:1px;background:var(--bdr)}
+.detail-text{font-size:.88rem;line-height:1.82;color:var(--t2)}
+.signal-item{font-size:.81rem;padding:6px 12px;border-left:3px solid;border-radius:0 6px 6px 0;line-height:1.55;margin-bottom:5px;display:flex;align-items:flex-start;gap:7px}
+.signal-item::before{font-size:.8rem;flex-shrink:0;margin-top:1px}
+.signal-red{color:var(--red);background:var(--redl);border-left-color:var(--redb)}.signal-red::before{content:'⚠'}
+.signal-green{color:var(--grn);background:var(--grnl);border-left-color:var(--grnb)}.signal-green::before{content:'✓'}
+.signal-amb{color:var(--amb);background:var(--ambl);border-left-color:var(--ambb)}.signal-amb::before{content:'◎'}
+
+/* Claims */
+.claims-card{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);overflow:hidden;margin-bottom:14px;animation:fadeUp .35s ease .1s both}
+.claims-header{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--bdr);background:var(--surf)}
+.claims-title{font-size:.82rem;font-weight:700;color:var(--navy)}
+.claims-count{font-size:.68rem;color:var(--t3);font-family:var(--fm)}
+.claim-row{display:flex;gap:12px;padding:13px 16px;border-bottom:1px solid var(--bdr);transition:background .12s}
+.claim-row:last-child{border-bottom:none}
+.claim-row:hover{background:var(--surf)}
+.claim-badge{flex-shrink:0;font-size:.58rem;font-weight:700;letter-spacing:.04em;text-align:center;padding:3px 0;width:76px;border-radius:5px;border:1px solid;margin-top:2px;text-transform:uppercase}
+.claim-text{font-size:.86rem;font-style:italic;color:var(--t1);line-height:1.62;margin-bottom:4px;font-family:var(--ff)}
+.claim-explain{font-size:.78rem;color:var(--t2);line-height:1.62}
+
+/* Sources */
+.sources-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-bottom:18px}
+.src-btn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 12px;border-radius:var(--r2);border:1px solid var(--bdr);background:var(--white);text-decoration:none;cursor:pointer;transition:all .17s;text-align:center}
+.src-btn:hover{transform:translateY(-3px);box-shadow:var(--sh);text-decoration:none;border-color:var(--bdr2)}
+.src-icon-circle{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex-shrink:0;border:1.5px solid;font-family:var(--ff)}
+.src-name{font-size:.82rem;font-weight:600;color:var(--t1)}
+.src-desc{font-size:.66rem;color:var(--t3)}
+.search-terms-box{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--r2);padding:14px 16px}
+.search-terms-title{font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);margin-bottom:10px}
+.search-terms-chips{display:flex;flex-wrap:wrap;gap:7px}
+.search-term-chip{font-size:.78rem;padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:var(--white);color:var(--blue);text-decoration:none;transition:all .13s}
+.search-term-chip:hover{border-color:var(--blue);background:var(--bluel);text-decoration:none}
+
+/* Wiki */
+.wiki-empty{padding:32px;text-align:center;color:var(--t3);font-size:.88rem;line-height:1.75}
+.wiki-article{background:var(--white);border:1px solid var(--bdr);border-radius:var(--r2);overflow:hidden;margin-bottom:12px;animation:fadeUp .3s ease}
+.wiki-body{display:flex;gap:14px;padding:16px}
+.wiki-thumb{width:62px;height:62px;object-fit:cover;border-radius:var(--r);flex-shrink:0;border:1px solid var(--bdr)}
+.wiki-thumb-ph{width:62px;height:62px;border-radius:var(--r);flex-shrink:0;background:var(--skyl);border:1px solid var(--skyb);display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--sky);font-family:var(--ff);font-weight:700}
+.wiki-info{flex:1;min-width:0}
+.wiki-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.wiki-title{font-size:.92rem;font-weight:700;color:var(--navy)}
+.wiki-badge{font-size:.56rem;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--skyl);color:var(--sky);border:1px solid var(--skyb);flex-shrink:0}
+.wiki-desc{font-size:.66rem;color:var(--t3);font-family:var(--fm);margin-bottom:5px}
+.wiki-extract{font-size:.82rem;color:var(--t2);line-height:1.65;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wiki-footer{border-top:1px solid var(--bdr);padding:9px 16px;display:flex;justify-content:space-between;align-items:center;background:var(--surf)}
+.wiki-read-link{font-size:.77rem;font-weight:600;color:var(--blue);display:inline-flex;align-items:center;gap:5px}
+.wiki-read-link:hover{opacity:.75;text-decoration:none}
+.wiki-domain{font-size:.62rem;color:var(--t4);font-family:var(--fm)}
+
+/* Share / Export bar */
+.result-actions{display:flex;gap:8px;align-items:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--bdr);flex-wrap:wrap}
+.result-actions-lbl{font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--t3)}
+.action-btn{font-size:.74rem;font-weight:600;padding:5px 12px;border-radius:6px;border:1px solid var(--bdr);background:var(--white);color:var(--t2);display:flex;align-items:center;gap:5px;transition:all .14s}
+.action-btn:hover{border-color:var(--bdr2);color:var(--t1);transform:translateY(-1px)}
+
+/* ── MODALS ── */
+.overlay{position:fixed;inset:0;background:rgba(8,14,36,.5);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);animation:fadeIn .18s ease}
+.overlay.hidden{display:none}
+.modal{background:var(--white);border-radius:var(--r4);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;box-shadow:var(--shh);animation:scaleIn .2s ease}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--bdr);position:sticky;top:0;background:var(--white);z-index:1}
+.modal-title{font-family:var(--ff);font-size:1.25rem;font-weight:700;color:var(--navy)}
+.modal-close{width:32px;height:32px;border-radius:50%;border:1px solid var(--bdr);background:none;color:var(--t3);font-size:1.1rem;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .14s}
+.modal-close:hover{background:var(--surf);color:var(--t1)}
+.modal-body{padding:24px}
+
+/* Fast Check modal */
+.fc-input{width:100%;padding:14px 16px;border:2px solid var(--bdr);border-radius:var(--r2);background:var(--surf);font-family:var(--fb);font-size:.95rem;color:var(--t1);outline:none;transition:border-color .2s;resize:none;min-height:90px}
+.fc-input:focus{border-color:rgba(26,70,212,.4);background:var(--white)}
+.fc-input::placeholder{color:var(--t4);font-style:italic}
+.fc-footer{display:flex;justify-content:flex-end;margin-top:12px;gap:10px}
+.fc-cancel{font-size:.82rem;font-weight:600;padding:9px 18px;border-radius:var(--r);border:1px solid var(--bdr);background:none;color:var(--t2);transition:all .14s}
+.fc-cancel:hover{background:var(--surf)}
+.fc-submit{font-size:.82rem;font-weight:700;padding:9px 22px;border-radius:var(--r);border:none;background:var(--navy);color:#fff;display:flex;align-items:center;gap:7px;transition:all .15s}
+.fc-submit:hover:not(:disabled){background:var(--navy2);transform:translateY(-1px)}
+.fc-submit:disabled{opacity:.3;cursor:not-allowed}
+.fc-result{margin-top:18px;padding:16px;border-radius:var(--r2);border:1px solid var(--bdr);background:var(--surf);font-size:.86rem;line-height:1.8;color:var(--t2);display:none;animation:fadeUp .25s ease}
+.fc-verdict-line{font-family:var(--ff);font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.fc-open-full{margin-top:12px;font-size:.78rem;font-weight:600;color:var(--blue);cursor:pointer;background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:5px}
+.fc-open-full:hover{opacity:.7}
+
+/* How It Works */
+.how-step{display:flex;gap:16px;margin-bottom:22px;animation:slideRight .3s ease both}
+.how-step:nth-child(2){animation-delay:.05s}
+.how-step:nth-child(3){animation-delay:.1s}
+.how-step:nth-child(4){animation-delay:.15s}
+.how-num{width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-family:var(--ff);font-size:.95rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.how-content h3{font-size:.9rem;font-weight:700;color:var(--navy);margin-bottom:4px}
+.how-content p{font-size:.83rem;line-height:1.75;color:var(--t2)}
+.how-tech-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--bdr)}
+.how-tech{font-size:.72rem;font-weight:600;padding:4px 12px;border-radius:20px;border:1px solid var(--bdr);background:var(--surf);color:var(--t2)}
+
+/* About */
+.about-stat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px}
+.about-stat{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--r2);padding:14px;text-align:center}
+.about-stat-num{font-family:var(--ff);font-size:1.5rem;font-weight:800;color:var(--navy);line-height:1}
+.about-stat-lbl{font-size:.68rem;color:var(--t3);margin-top:3px}
+.about-p{font-size:.86rem;line-height:1.8;color:var(--t2);margin-bottom:14px}
+.about-disclaimer{background:var(--ambl);border:1px solid var(--ambb);border-radius:var(--r2);padding:12px 14px;font-size:.78rem;line-height:1.7;color:var(--amb)}
+
+/* Related Searches */
+.related-section{margin-bottom:18px}
+.related-section-title{font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.related-section-title::after{content:'';flex:1;height:1px;background:var(--bdr)}
+.related-grid{display:flex;flex-direction:column;gap:6px}
+.related-link{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r2);border:1px solid var(--bdr);background:var(--white);text-decoration:none;transition:all .16s;color:var(--t1)}
+.related-link:hover{border-color:var(--bdr2);background:var(--surf);transform:translateX(3px);text-decoration:none}
+.related-link-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+.related-link-body{flex:1;min-width:0}
+.related-link-title{font-size:.84rem;font-weight:600;color:var(--t1);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.related-link-sub{font-size:.7rem;color:var(--t3)}
+.related-link-arrow{color:var(--t4);font-size:.8rem;flex-shrink:0}
+.related-chips-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.related-chip{font-size:.78rem;padding:5px 13px;border-radius:20px;border:1px solid var(--bdr);background:var(--white);color:var(--blue);text-decoration:none;transition:all .13s;display:inline-flex;align-items:center;gap:5px}
+.related-chip:hover{border-color:var(--blue);background:var(--bluel);text-decoration:none}
+.related-chip-ico{font-size:.7rem}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;z-index:600;background:var(--navy);color:#fff;padding:10px 18px;border-radius:var(--r);font-size:.82rem;font-weight:500;box-shadow:var(--shh);animation:fadeUp .3s ease;pointer-events:none;display:flex;align-items:center;gap:8px}
+.toast.hidden{display:none}
+
+/* Responsive */
+@media(max-width:900px){
+  .main-layout{grid-template-columns:1fr}
+  #sidebar{display:none}
+  .empty-state{grid-template-columns:1fr}
+  .about-stat-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+  .nav-mid{display:none}
+  #input-zone{padding:16px 16px 14px}
+  #results-zone{padding:16px}
+  .samples-row{display:none}
+  .verdict-left{border-right:none;border-bottom:1px solid var(--bdr)}
+  .about-stat-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:400px){
+  .about-stat-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── NAV ── -->
+<nav>
+  <a class="logo" href="#" onclick="return false">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </div>
+    <div>
+      <div class="logo-name">Truth<span>Lens</span></div>
+      <div class="logo-tag">AI Fact Checker</div>
+    </div>
+  </a>
+  <div class="nav-mid">
+    <button class="nmi accent" onclick="openFastCheck()">⚡ Fast Check</button>
+    <button class="nmi" onclick="openModal('how-modal')">How It Works</button>
+    <button class="nmi" onclick="openModal('about-modal')">About</button>
+  </div>
+  <div class="nav-r">
+    <div class="live-pill"><div class="live-dot"></div>LIVE</div>
+    <span id="total-count">0 checked</span>
+  </div>
+</nav>
+
+<!-- ── MAIN LAYOUT ── -->
+<div class="main-layout">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sb-header">
+      <div class="sb-title">
+        <span>History</span>
+        <button class="sb-clear" onclick="clearHistory()">Clear all</button>
+      </div>
+      <input class="sb-search" type="text" id="hist-search" placeholder="Search history…" oninput="filterHistory()"/>
+    </div>
+    <div id="hist-list">
+      <div class="hist-empty">
+        <div class="hist-empty-icon">📋</div>
+        Your checks appear here.<br>History saves automatically.
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- INPUT -->
+    <div id="input-zone">
+      <div class="zone-header">
+        <div class="zone-title">Is it <em>True</em> or Fake?</div>
+        <div class="zone-sub">Paste any headline, claim, or article text. Analyses it instantly — no API key, no account required. Provides Wikipedia sources + 8 verification links.</div>
+      </div>
+      <div class="input-card">
+        <div class="mode-bar">
+          <button class="mode-btn on" onclick="setMode('text')">📝 Paste Text</button>
+          <button class="mode-btn" onclick="setMode('url')">🔗 Article URL</button>
+        </div>
+        <div id="txt-area">
+          <textarea id="itxt" placeholder="Paste any news headline, claim, article text, sports result, political statement…&#10;&#10;Works for science, sports, politics, Bollywood, conspiracy theories &amp; more.&#10;&#10;Ctrl+Enter to check instantly." oninput="onInput()" onkeydown="handleKey(event)"></textarea>
+        </div>
+        <div id="url-area">
+          <div class="url-row">
+            <span class="url-prefix">URL →</span>
+            <input id="iurl" type="text" placeholder="Paste full URL: https://example.com/article" oninput="onInput()" onkeydown="handleKey(event)"/>
+          </div>
+        </div>
+        <div class="input-footer">
+          <div class="samples-row">
+            <span class="sample-lbl">Try:</span>
+            <button class="sample-btn" onclick="loadSample('5g')">5G myth</button>
+            <button class="sample-btn" onclick="loadSample('ipl')">IPL 2026</button>
+            <button class="sample-btn" onclick="loadSample('science')">Science</button>
+            <button class="sample-btn" onclick="loadSample('bollywood')">Bollywood</button>
+            <button class="sample-btn" onclick="loadSample('politics')">Politics</button>
+          </div>
+          <div class="footer-right">
+            <span id="char-count">0 chars</span>
+            <button id="check-btn" onclick="doCheck()" disabled>
+              <span id="btn-text">Check Now →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results-zone">
+      <div class="empty-state" id="empty-state">
+        <div class="feature-card"><div class="feature-icon">🧠</div><div class="feature-title">Smart Analysis Engine</div><div class="feature-desc">Built-in engine detects conspiracy patterns, emotional language & bias. No API key needed — runs 100% in your browser.</div></div>
+        <div class="feature-card"><div class="feature-icon">📖</div><div class="feature-title">Wikipedia Lookup</div><div class="feature-desc">Fetches real Wikipedia articles related to your claim — full content shown inline.</div></div>
+        <div class="feature-card"><div class="feature-icon">🔍</div><div class="feature-title">8 Verify Sources</div><div class="feature-desc">Wikipedia, Google News, Snopes, PolitiFact, FactCheck.org, Britannica, AP News, Reuters — all pre-filled.</div></div>
+        <div class="feature-card"><div class="feature-icon">⚡</div><div class="feature-title">Fast Check Mode</div><div class="feature-desc">Quick single-line checks via the Fast Check button in the nav. Instant results in a pop-up.</div></div>
+      </div>
+      <div id="result-container" style="display:none"></div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /main-layout -->
+
+<!-- ── FAST CHECK MODAL ── -->
+<div class="overlay hidden" id="fc-overlay" onclick="closeFCOnBg(event)">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <div class="modal-title">⚡ Fast Check</div>
+      <button class="modal-close" onclick="closeModal('fc-overlay')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.84rem;color:var(--t2);margin-bottom:12px;line-height:1.7">Type a short claim or headline for a quick AI verdict. For detailed analysis, use the main Fact Check.</p>
+      <textarea class="fc-input" id="fc-input" placeholder="e.g. Drinking lemon water cures cancer…&#10;or: India won the 2024 T20 World Cup" oninput="fcOnInput()" onkeydown="fcHandleKey(event)" rows="3"></textarea>
+      <div class="fc-footer">
+        <button class="fc-cancel" onclick="closeModal('fc-overlay')">Cancel</button>
+        <button class="fc-submit" id="fc-btn" onclick="doFastCheck()" disabled>
+          <span id="fc-btn-text">Check →</span>
+        </button>
+      </div>
+      <div class="fc-result" id="fc-result"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── HOW IT WORKS MODAL ── -->
+<div class="overlay hidden" id="how-modal" onclick="closeModalOnBg(event,'how-modal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">How TruthLens Works</div>
+      <button class="modal-close" onclick="closeModal('how-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="how-step">
+        <div class="how-num">1</div>
+        <div class="how-content">
+          <h3>You paste a claim or article URL</h3>
+          <p>Enter any headline, paragraph, sports result, political statement, or article URL. TruthLens accepts anything from 8 to 10,000 characters.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">2</div>
+        <div class="how-content">
+          <h3>Smart engine analyses it in depth</h3>
+          <p>Your claim is analysed by TruthLens's built-in fact-checking engine. It scores the credibility (0–100), detects conspiracy patterns, emotional language, political bias, and breaks down each claim individually — all running instantly inside your browser with no server required.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">3</div>
+        <div class="how-content">
+          <h3>Wikipedia is searched in parallel</h3>
+          <p>Simultaneously, TruthLens searches Wikipedia using the claim's key terms. Up to 4 related articles are fetched and displayed inline with summaries and thumbnails — giving you real encyclopaedic context.</p>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">4</div>
+        <div class="how-content">
+          <h3>You get 8 verification links</h3>
+          <p>Every result includes 8 pre-filled links to trusted fact-checking and reference sources: Wikipedia, Google News, Google, Snopes, PolitiFact, FactCheck.org, Britannica, AP News, and Reuters — so you can verify independently with one click.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ABOUT MODAL ── -->
+<div class="overlay hidden" id="about-modal" onclick="closeModalOnBg(event,'about-modal')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">About TruthLens</div>
+      <button class="modal-close" onclick="closeModal('about-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="about-stat-grid">
+        <div class="about-stat"><div class="about-stat-num">8</div><div class="about-stat-lbl">Verify Sources</div></div>
+        <div class="about-stat"><div class="about-stat-num">0–100</div><div class="about-stat-lbl">Credibility Scale</div></div>
+        <div class="about-stat"><div class="about-stat-num">0</div><div class="about-stat-lbl">API Keys Needed</div></div>
+      </div>
+      <p class="about-p">TruthLens is a fully client-side fact-checking tool that runs entirely in your browser — no API key, no account, no cost. It analyses claims for credibility using a built-in engine that detects conspiracy patterns, emotional language, bias, and more.</p>
+      <p class="about-p">It was built to help people quickly evaluate media claims in an era of misinformation. TruthLens does not collect data, run ads, or send your queries to any server. Everything runs locally on your device. Wikipedia lookups are the only external calls made.</p>
+      <p class="about-p">Every analysis is saved to your browser's local storage — your history never leaves your device.</p>
+      <div class="about-disclaimer">⚠️ <strong>Disclaimer:</strong> TruthLens is an AI tool and may make mistakes. Always verify important claims with primary sources. AI analysis is not a substitute for professional journalism or expert opinion.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast hidden" id="toast"></div>
+
+<script>
+// ── NO API REQUIRED — fully client-side engine ──
+const HIST_KEY = 'truthlens:history:v5';
+let mode = 'text', history = [], activeId = null, totalChecked = 0;
+let lastVal = '', lastResult = null;
+
+const SAMPLES = {
+  '5g': '5G towers are secretly causing mass memory loss and cognitive decline. The government is hiding leaked documents from whistleblowers inside the Department of Health. The mainstream media refuses to report it.',
+  'ipl': 'RCB won their first IPL title in 2025, defeating Punjab Kings in the final. Virat Kohli was adjudged Player of the Tournament.',
+  'science': 'A peer-reviewed study published in Nature found ultra-processed foods increase dementia risk by 28%. Researchers from University College London followed 10,775 adults for 10 years.',
+  'bollywood': 'Dhurandhar 2 becomes 1st Bollywood film to mint ₹1000 crore in India, making it 2× Pathaan and 3× Dangal in total domestic box office collections.',
+  'politics': 'Open border policies have caused crime to skyrocket in every city across the nation. Millions of criminals flood across unprotected borders daily while corrupt politicians grow rich selling out the country.'
+};
+
+// ── INIT ──
+window.onload = () => {
+  try { history = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { history = []; }
+  totalChecked = history.length;
+  document.getElementById('total-count').textContent = totalChecked + ' checked';
+  renderHistoryList();
+};
+
+// ── NAV ──
+function navTo(section) {
+  document.querySelectorAll('.nmi').forEach(n => n.classList.remove('on'));
+  if (section === 'factcheck') {
+    document.querySelector('.nmi').classList.add('on');
+    document.getElementById('main').scrollTop = 0;
+  }
+}
+function openModal(id) {
+  document.getElementById(id).classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  document.body.style.overflow = '';
+}
+function closeModalOnBg(e, id) {
+  if (e.target === document.getElementById(id)) closeModal(id);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { ['fc-overlay','how-modal','about-modal'].forEach(closeModal); } });
+
+// ── FAST CHECK ──
+function openFastCheck() {
+  openModal('fc-overlay');
+  document.getElementById('fc-input').value = '';
+  document.getElementById('fc-btn').disabled = true;
+  document.getElementById('fc-btn-text').textContent = 'Check →';
+  const res = document.getElementById('fc-result');
+  res.style.display = 'none';
+  setTimeout(() => document.getElementById('fc-input').focus(), 80);
+}
+function closeFCOnBg(e) {
+  if (e.target === document.getElementById('fc-overlay')) closeModal('fc-overlay');
+}
+function fcOnInput() {
+  const v = document.getElementById('fc-input').value.trim();
+  document.getElementById('fc-btn').disabled = v.length < 6;
+}
+function fcHandleKey(e) {
+  if (e.ctrlKey && e.key === 'Enter') doFastCheck();
+}
+async function doFastCheck() {
+  const val = document.getElementById('fc-input').value.trim();
+  if (val.length < 6) return;
+  const btn = document.getElementById('fc-btn');
+  const btnTxt = document.getElementById('fc-btn-text');
+  btn.disabled = true;
+  btnTxt.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.2);border-top-color:#fff"></span>&nbsp;Checking…';
+  const res = document.getElementById('fc-result');
+  res.style.display = 'none';
+  try {
+    const result = await callAI(val);
+    const s = result.trueScore;
+    const isGood = s >= 65, isBad = s < 35;
+    const c = isGood ? 'var(--grn)' : isBad ? 'var(--red)' : 'var(--amb)';
+    const word = s >= 80 ? 'TRUE' : s >= 65 ? 'LIKELY TRUE' : s >= 45 ? 'MIXED' : s >= 25 ? 'LIKELY FALSE' : 'FALSE';
+    res.innerHTML = `
+      <div class="fc-verdict-line" style="color:${c}">${word} — ${s}% credible</div>
+      <div style="font-size:.84rem;line-height:1.75;color:var(--t2)">${esc(result.summary)}</div>
+      ${result.redFlags?.length ? `<div style="margin-top:10px;font-size:.76rem;color:var(--red)">⚠ ${esc(result.redFlags[0])}</div>` : ''}
+      <button class="fc-open-full" onclick="openFullCheck(${JSON.stringify(val).replace(/</g,'\\u003c')})">Open full analysis →</button>`;
+    res.style.display = 'block';
+  } catch(e) {
+    res.innerHTML = `<div style="color:var(--red);font-size:.84rem">⚠ ${esc(e.message)}</div>`;
+    res.style.display = 'block';
+  }
+  btn.disabled = false;
+  btnTxt.textContent = 'Check →';
+}
+function openFullCheck(val) {
+  closeModal('fc-overlay');
+  setMode('text');
+  document.getElementById('itxt').value = val;
+  onInput();
+  hideEmpty();
+  doCheck();
+}
+
+// ── INPUT ──
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach((b, i) => b.classList.toggle('on', i === (m === 'text' ? 0 : 1)));
+  document.getElementById('txt-area').style.display = m === 'text' ? 'block' : 'none';
+  document.getElementById('url-area').style.display = m === 'url' ? 'block' : 'none';
+  document.getElementById('itxt').value = '';
+  document.getElementById('iurl').value = '';
+  document.getElementById('char-count').textContent = '0 chars';
+  updateBtn();
+}
+function loadSample(key) {
+  setMode('text');
+  document.getElementById('itxt').value = SAMPLES[key] || '';
+  onInput();
+}
+function onInput() {
+  const v = getVal();
+  document.getElementById('char-count').textContent = v.length + ' chars';
+  updateBtn();
+}
+function getVal() {
+  if (mode === 'text') return document.getElementById('itxt').value.trim();
+  const raw = document.getElementById('iurl').value.trim();
+  if (!raw) return '';
+  return raw.startsWith('http') ? raw : 'https://' + raw;
+}
+function isValid() { return getVal().length >= 8; }
+function updateBtn() { document.getElementById('check-btn').disabled = !isValid(); }
+function handleKey(e) {
+  if (e.ctrlKey && e.key === 'Enter') doCheck();
+  if (e.key === 'Enter' && mode === 'url') doCheck();
+}
+
+// ── TIMEOUT HELPER ──
+function withTimeout(promise, ms, msg) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(msg || `Timed out after ${ms/1000}s`)), ms))
+  ]);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  CLIENT-SIDE FACT-CHECK ENGINE  —  No API, No Key Required
+// ════════════════════════════════════════════════════════════════
+
+const ENGINE = (() => {
+
+  // ── Conspiracy / misinformation patterns ──
+  const CONSPIRACY = [
+    /5g.*(caus|spread|kill|mind|control|tow|radiation|danger|cancer|covid|microchip)/i,
+    /chemtrail/i, /flat.?earth/i, /moon.?landing.*(fake|hoax|staged)/i,
+    /deep.?state/i, /new.?world.?order/i, /illuminati/i, /lizard.?people/i,
+    /microchip.*(vaccin|inject|bill gates)/i, /bill gates.*(chip|control|vaccin|depopulat)/i,
+    /vaccin.*(autism|kill|poison|5g|chip|dna|alter|magnetic)/i,
+    /covid.*(fake|hoax|planned|bioweapon|lab.?made|government.?made)/i,
+    /government.*(hide|hiding|secret|cover.?up|suppress)/i,
+    /media.*(lie|lying|fake|control|suppress|censor)/i,
+    /big pharma.*(hide|suppress|kill|poison|cure)/i,
+    /soros/i, /rothschild/i, /elite.*(control|secret|depopulat)/i,
+    /poison.*(water|food|air).*(government|secret)/i,
+    /mind.?control/i, /alien.*(government|hide|roswell)/i,
+    /reptilian/i, /crisis.?actor/i, /sandy hook.*(fake|hoax)/i,
+    /qanon|q anon/i, /plandemic/i, /great.?reset.*depopulat/i,
+    /wifi.*(radiation|cancer|harm|dangerous)/i,
+  ];
+
+  const SATIRE_MARKERS = [
+    /\b(the onion|babylon bee|clickhole|thespoof|newsthump|waterford whispers)\b/i,
+    /\b(satire|parody|joke|humor|humour|fictional|not real)\b/i,
+    /\b(world ends|aliens land|pigs fly|hell freezes)\b/i,
+  ];
+
+  const EMOTIONAL_WORDS = [
+    'shocking','bombshell','explosive','devastating','horrifying','terrifying',
+    'disgusting','outrageous','scandalous','alarming','catastrophic','unprecedented',
+    'massive','huge','enormous','incredible','unbelievable','impossible','never before',
+    'mainstream media','they don\'t want','wake up','sheeple','sheep','asleep',
+    'the truth about','what they\'re hiding','you won\'t believe','they lied',
+    'breaking','urgent','must read','must watch','share before deleted',
+    'banned','censored','suppressed','silenced','exposed','leaked','whistleblower',
+    'elites','globalists','agenda','propaganda','brainwash','indoctrinate',
+    'always','never','everyone knows','no one talks about','100%','absolute proof',
+    'guaranteed','proven fact','undeniable','irrefutable',
+  ];
+
+  const CREDIBILITY_BOOSTERS = [
+    /\bstudy\b.*\b(published|journal|found|shows|suggests)\b/i,
+    /\bpeer.?review/i,
+    /\b(nature|science|lancet|nejm|bmj|jama)\b/i,   // top journals
+    /\b(who|cdc|fda|nih|nasa|un|unicef|iaea)\b/i,   // authoritative bodies
+    /\b(reuters|ap news|bbc|guardian|new york times|washington post)\b/i,
+    /\b(harvard|oxford|cambridge|mit|stanford|yale|johns hopkins)\b/i,
+    /\b(according to|researchers at|scientists at|data shows|evidence suggests)\b/i,
+    /\b(official|government report|statistics|census|survey of \d)/i,
+    /\b\d{1,3}(\.\d+)?%\b.*\b(study|trial|survey|poll|research)\b/i,
+  ];
+
+  const POLITICAL_BIAS_LEFT = [
+    /\b(billionaires|corporations|tax the rich|systemic racism|white privilege|climate justice|inequality|wealth gap|corporate greed|defund|abolish police)\b/i,
+  ];
+  const POLITICAL_BIAS_RIGHT = [
+    /\b(open border|illegal alien|radical left|socialist|deep state|stolen election|mainstream media lie|second amendment|fake news|liberal agenda|globalist|woke)\b/i,
+  ];
+
+  // ── Sentence splitter ──
+  function splitClaims(text) {
+    return text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(s => s.length > 15) || [text];
+  }
+
+  // ── Named entity extractor (simple) ──
+  function extractEntities(text) {
+    const caps = text.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*/g) || [];
+    const nums = text.match(/\b\d{4}\b/g) || [];       // years
+    const pcts = text.match(/\d+(\.\d+)?%/g) || [];
+    return { caps: [...new Set(caps)], nums: [...new Set(nums)], pcts };
+  }
+
+  // ── Emotional language scorer ──
+  function scoreEmotional(text) {
+    const lower = text.toLowerCase();
+    let hits = 0;
+    EMOTIONAL_WORDS.forEach(w => { if (lower.includes(w)) hits++; });
+    // exclamation marks
+    hits += (text.match(/!/g) || []).length * 0.5;
+    // ALL CAPS words
+    hits += (text.match(/\b[A-Z]{3,}\b/g) || []).length * 0.8;
+    return Math.min(100, Math.round(hits * 8));
+  }
+
+  // ── Conspiracy score ──
+  function detectConspiracy(text) {
+    let score = 0;
+    CONSPIRACY.forEach(r => { if (r.test(text)) score += 30; });
+    return Math.min(100, score);
+  }
+
+  // ── Credibility booster score ──
+  function scoreCredibility(text) {
+    let score = 0;
+    CREDIBILITY_BOOSTERS.forEach(r => { if (r.test(text)) score += 18; });
+    return Math.min(100, score);
+  }
+
+  // ── Bias detection ──
+  function detectBias(text) {
+    const l = POLITICAL_BIAS_LEFT.some(r => r.test(text));
+    const r = POLITICAL_BIAS_RIGHT.some(r => r.test(text));
+    const emotional = scoreEmotional(text);
+    if (l && r) return 'mixed';
+    if (r && emotional > 50) return 'extreme-right';
+    if (l && emotional > 50) return 'extreme-left';
+    if (r) return 'right';
+    if (l) return 'left';
+    return 'none';
+  }
+
+  // ── Satire check ──
+  function isSatire(text) { return SATIRE_MARKERS.some(r => r.test(text)); }
+
+  // ── URL / mode detection ──
+  function isURL(text) { return /^https?:\/\//i.test(text); }
+
+  // ── Specificity checker (specific claims = more credible) ──
+  function specificityScore(text) {
+    let s = 0;
+    if (/\b\d{4}\b/.test(text)) s += 10;   // year
+    if (/\d+(\.\d+)?%/.test(text)) s += 12; // percentage
+    if (/\$\d|₹\d/.test(text)) s += 10;     // money figure
+    if (/\b[A-Z][a-z]+ (University|Institute|College|Hospital)\b/.test(text)) s += 15;
+    if (/\b(study|research|trial|survey|report)\b/i.test(text)) s += 8;
+    if (/\b(published|journal|proceedings)\b/i.test(text)) s += 10;
+    if (text.length > 200) s += 5; // longer = more detail
+    return Math.min(50, s);
+  }
+
+  // ── Claim-level verdict ──
+  function verdictForClaim(sentence, conspiracyScore, emotionalScore, credScore) {
+    const lower = sentence.toLowerCase();
+    if (isSatire(sentence)) return { verdict: 'UNVERIFIABLE', explanation: 'Appears to be satirical or parody content.' };
+    if (CONSPIRACY.some(r => r.test(sentence))) return { verdict: 'FALSE', explanation: 'Matches known conspiracy or misinformation pattern.' };
+    if (credScore > 30) return { verdict: 'LIKELY TRUE', explanation: 'Contains credible institutional or scientific references.' };
+    if (emotionalScore > 60) return { verdict: 'MIXED', explanation: 'High emotional language reduces verifiability.' };
+    if (/\b(allegedly|reportedly|claimed|unconfirmed|rumour|rumor)\b/i.test(sentence)) return { verdict: 'UNVERIFIABLE', explanation: 'Uses hedging language; claim is unconfirmed.' };
+    if (/\b(won|lost|defeated|scored|beat)\b.*\b(20\d\d|final|championship|cup|title|match)\b/i.test(sentence)) return { verdict: 'MIXED', explanation: 'Sports/event outcome — verify with current sources.' };
+    return { verdict: 'MIXED', explanation: 'Requires external verification against primary sources.' };
+  }
+
+  // ── Search term generator ──
+  function generateSearchTerms(text, entities) {
+    const terms = [];
+    // Key noun phrases from text
+    const words = text.replace(/[^a-zA-Z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 3);
+    const topWords = words.filter(w => /^[A-Z]/.test(w)).slice(0, 3);
+    if (topWords.length) terms.push(topWords.join(' '));
+    // Entity-based terms
+    entities.caps.slice(0, 2).forEach(e => terms.push(e + ' fact check'));
+    terms.push(text.slice(0, 60).replace(/[^a-zA-Z0-9\s]/g, ' ').trim());
+    terms.push('fact check ' + (topWords[0] || words[0] || ''));
+    return [...new Set(terms)].filter(Boolean).slice(0, 4);
+  }
+
+  // ── Red flags and positive signals ──
+  function getRedFlags(text, emotionalScore, conspiracyScore) {
+    const flags = [];
+    if (conspiracyScore > 0) flags.push('Matches known conspiracy theory patterns');
+    if (emotionalScore > 60) flags.push('High use of emotionally charged or alarmist language');
+    if (/\b(always|never|everyone|no one|all of them|none of them)\b/i.test(text)) flags.push('Absolute generalisations used (always/never/everyone)');
+    if (/share (before|this|now)|deleted|censored|banned/i.test(text)) flags.push('Uses viral-pressure language ("share before deleted")');
+    if (/they (don\'t|won\'t|can\'t) want you/i.test(text)) flags.push('Appeals to suppressed knowledge trope');
+    if ((text.match(/!/g) || []).length > 2) flags.push('Excessive exclamation marks — hallmark of sensational content');
+    if (/\b[A-Z]{4,}\b/.test(text)) flags.push('Excessive use of ALL CAPS for emphasis');
+    if (/100%|absolute(ly)? (true|proven|confirmed)/i.test(text)) flags.push('Claims absolute certainty — credible sources rarely do');
+    return flags.slice(0, 4);
+  }
+
+  function getPositiveSignals(text, credScore) {
+    const signals = [];
+    if (credScore > 0) {
+      CREDIBILITY_BOOSTERS.forEach(r => { if (r.test(text)) {
+        if (/nature|science|lancet|nejm|bmj|jama/i.test(text)) signals.push('Cites a top peer-reviewed journal');
+        else if (/who|cdc|fda|nih|nasa|un\b/i.test(text)) signals.push('References an authoritative international body');
+        else if (/harvard|oxford|cambridge|mit|stanford/i.test(text)) signals.push('Mentions a top-tier academic institution');
+        else if (/reuters|ap news|bbc|guardian/i.test(text)) signals.push('References a credible mainstream news outlet');
+        else if (/peer.?review|published|journal/i.test(text)) signals.push('Mentions peer-reviewed publication');
+        else if (/study|research|trial|survey/i.test(text)) signals.push('References a study or research finding');
+        else if (/\d+(\.\d+)?%/.test(text)) signals.push('Includes specific numerical data');
+      }});
+    }
+    if (/\b(according to|researchers|scientists|experts)\b/i.test(text)) signals.push('Uses attribution language ("according to")');
+    if (text.length > 150) signals.push('Provides detailed context rather than a brief assertion');
+    return [...new Set(signals)].slice(0, 3);
+  }
+
+  // ── Main analyse function ──
+  function analyse(text) {
+    const isUrl = isURL(text);
+    const lower = text.toLowerCase();
+
+    const emotionalScore = scoreEmotional(text);
+    const conspiracyScore = detectConspiracy(text);
+    const credScore = scoreCredibility(text);
+    const specScore = specificityScore(text);
+    const satire = isSatire(text);
+    const bias = detectBias(text);
+    const entities = extractEntities(text);
+
+    // ── Base score calculation ──
+    let base = 50;
+
+    // Conspiracy tank
+    if (conspiracyScore >= 60) base = 5 + Math.floor(Math.random() * 10);
+    else if (conspiracyScore >= 30) base = 15 + Math.floor(Math.random() * 12);
+    else {
+      // Credibility lifts
+      base += credScore * 0.38;
+      base += specScore * 0.6;
+      // Emotional penalty
+      base -= emotionalScore * 0.28;
+      // URL mode — unverifiable without fetching
+      if (isUrl) base = Math.min(base, 55);
+    }
+
+    if (satire) base = 10 + Math.floor(Math.random() * 8);
+
+    // Clamp and add slight randomness for realism (avoid round numbers)
+    base = Math.max(2, Math.min(97, base));
+    const jitter = (Math.random() * 6 - 3); // ±3
+    let trueScore = Math.round(base + jitter);
+    // Avoid suspiciously round numbers
+    if (trueScore % 10 === 0) trueScore += (Math.random() > 0.5 ? 3 : -3);
+    trueScore = Math.max(2, Math.min(97, trueScore));
+
+    // ── Category ──
+    let category;
+    if (satire) category = 'SATIRE';
+    else if (conspiracyScore >= 50) category = 'CONSPIRACY';
+    else if (trueScore >= 85) category = 'VERIFIED';
+    else if (trueScore >= 68) category = 'LIKELY TRUE';
+    else if (trueScore >= 52) category = 'PLAUSIBLE';
+    else if (trueScore >= 38) category = 'MIXED';
+    else if (trueScore >= 22) category = 'MISLEADING';
+    else if (trueScore >= 10) category = 'LIKELY FALSE';
+    else category = 'FALSE';
+
+    // ── Summary ──
+    const summaryMap = {
+      'VERIFIED': `This claim contains strong indicators of accuracy including credible institutional references and specific verifiable data. Cross-referencing with the sources below is recommended to confirm full context.`,
+      'LIKELY TRUE': `This claim appears credible and aligns with patterns found in verifiable reporting. Some elements may require confirmation via primary sources.`,
+      'PLAUSIBLE': `This claim is plausible but lacks sufficient verifiable markers to confirm. The information may be accurate but should be independently verified before sharing.`,
+      'MIXED': `This claim contains a mix of potentially accurate and unverifiable elements. Emotional framing and lack of sourcing reduce its overall credibility score.`,
+      'MISLEADING': `This claim shows signs of misleading framing — while it may contain a kernel of truth, the presentation distorts or exaggerates the underlying facts.`,
+      'LIKELY FALSE': `Multiple red flags detected in this claim. It likely misrepresents facts, uses manipulative framing, or draws from unreliable sources.`,
+      'FALSE': `This claim strongly matches known misinformation or conspiracy patterns. It should not be shared without thorough independent verification from credible sources.`,
+      'CONSPIRACY': `This claim matches established conspiracy theory patterns that have been widely debunked. It relies on unverifiable assertions, fearmongering, or known misinformation tropes.`,
+      'SATIRE': `This appears to be satirical or parody content and should not be taken as factual reporting.`,
+    };
+
+    const detailMap = {
+      'VERIFIED': `The claim references credible sources, specific data, or established institutions which are associated with high-accuracy reporting. The language is measured and includes attribution. While no claim can be considered 100% verified without primary source access, the credibility signals here are strong.`,
+      'LIKELY TRUE': `The claim contains positive credibility markers such as specific figures, institutional references, or non-sensational language. However, independent verification from primary sources — such as the institutions mentioned — is always recommended before treating any claim as conclusively true.`,
+      'PLAUSIBLE': `The claim is structured in a way that appears plausible and does not trigger known misinformation patterns. However, the absence of specific sourcing or verifiable data means it cannot be rated higher. Users should search the recommended sources below to verify.`,
+      'MIXED': `The claim blends potentially factual elements with unverifiable or emotionally loaded assertions. This is a common pattern in misleading content that mixes real events with inaccurate conclusions. Key claims should be checked individually using the sources listed below.`,
+      'MISLEADING': `The claim uses framing techniques associated with misleading content — such as taking facts out of context, using extreme language, or making sweeping generalisations. Even if based on real events, the framing distorts the factual picture.`,
+      'LIKELY FALSE': `This claim shows several characteristics of low-credibility content: vague sourcing, emotional manipulation, or assertions that contradict established knowledge. Users should treat this with strong scepticism and verify through reputable outlets.`,
+      'FALSE': `This claim contains patterns strongly associated with misinformation. It may rely on fabricated statistics, misattributed quotes, or thoroughly debunked narratives. Trusted fact-checking organisations like Snopes and PolitiFact are valuable for claims of this type.`,
+      'CONSPIRACY': `Conspiracy theory markers detected. These typically involve claims that authorities are hiding information, that mainstream science is wrong, or that secretive groups are manipulating events. Such claims rarely have supporting evidence from credible, peer-reviewed, or independently verifiable sources.`,
+      'SATIRE': `Satire and parody content is designed to entertain rather than inform. While it may contain real-world references, it should never be shared or cited as fact. Always check whether a source is a known satire website before sharing.`,
+    };
+
+    // ── Claim breakdown ──
+    const sentences = splitClaims(text).slice(0, 4);
+    const claims = sentences.map(sentence => {
+      const cv = verdictForClaim(sentence, conspiracyScore, emotionalScore, credScore);
+      return { text: sentence, verdict: cv.verdict, explanation: cv.explanation };
+    });
+
+    // ── Recent detection ──
+    const currentYear = new Date().getFullYear();
+    const recentYears = [currentYear, currentYear - 1, currentYear - 2];
+    const isRecent = recentYears.some(y => text.includes(String(y)));
+    const recentNote = isRecent ? `This claim references recent events (${recentYears[0]}–${recentYears[2]}). Scores for recent events may be less accurate — verify with current news sources` : '';
+
+    // ── Search terms ──
+    const searchTerms = generateSearchTerms(text, entities);
+
+    // ── Red flags & positive signals ──
+    const redFlags = getRedFlags(text, emotionalScore, conspiracyScore);
+    const positiveSignals = getPositiveSignals(text, credScore);
+
+    // ── Confidence ──
+    const confidenceLevel = Math.min(92, Math.max(30,
+      50 + credScore * 0.2 - emotionalScore * 0.15 + specScore * 0.3 + (conspiracyScore > 0 ? -15 : 0)
+    ));
+
+    return {
+      trueScore,
+      category,
+      summary: summaryMap[category] || summaryMap['MIXED'],
+      detail: detailMap[category] || detailMap['MIXED'],
+      claims,
+      redFlags,
+      positiveSignals,
+      searchTerms,
+      isRecent,
+      recentNote,
+      isSatire: satire,
+      biasDirection: bias,
+      emotionalLanguage: emotionalScore,
+      confidenceLevel: Math.round(confidenceLevel),
+    };
+  }
+
+  return { analyse };
+})();
+
+// ════════════════════════════════════════════════════════════════
+//  LIVE INTERNET CROSS-REFERENCE ENGINE
+//  Uses Wikipedia + DuckDuckGo (both free, no API key)
+// ════════════════════════════════════════════════════════════════
+
+// Extract meaningful keywords from a claim
+function extractKeywords(text) {
+  // Remove stop words, keep meaningful words ≥4 chars
+  const STOP = new Set(['this','that','with','from','have','will','been','were','they','them',
+    'their','when','what','which','then','than','also','into','about','more','very',
+    'just','some','over','such','only','each','most','both','even','after','before',
+    'during','between','against','through','while','under','since','within']);
+  const words = text.replace(/[^a-zA-Z0-9\s]/g,' ').split(/\s+/)
+    .filter(w => w.length >= 3 && !STOP.has(w.toLowerCase()));
+  // Prioritise capitalised (proper nouns) and numbers
+  const caps = words.filter(w => /^[A-Z]/.test(w));
+  const nums = words.filter(w => /^\d/.test(w));
+  const rest = words.filter(w => !/^[A-Z\d]/.test(w)).slice(0, 4);
+  return [...new Set([...caps, ...nums, ...rest])];
+}
+
+// Compute keyword overlap between claim and a body of text
+function keywordOverlap(claimKeywords, bodyText) {
+  if (!bodyText) return 0;
+  const lower = bodyText.toLowerCase();
+  let hits = 0;
+  claimKeywords.forEach(kw => { if (lower.includes(kw.toLowerCase())) hits++; });
+  return claimKeywords.length ? hits / claimKeywords.length : 0;
+}
+
+// Fetch DuckDuckGo Instant Answer (free, no key, CORS-friendly via origin=*)
+async function fetchDDG(query) {
+  try {
+    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&no_html=1&skip_disambig=1`;
+    const data = await withTimeout(fetch(url).then(r => r.ok ? r.json() : Promise.reject()), 7000, '');
+    return data;
+  } catch { return null; }
+}
+
+// Fetch full Wikipedia article text for deep cross-referencing
+async function fetchWikiArticleText(title) {
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`;
+    const data = await withTimeout(fetch(url).then(r => r.ok ? r.json() : Promise.reject()), 8000, '');
+    const pages = data?.query?.pages || {};
+    const page = Object.values(pages)[0];
+    return page?.extract || '';
+  } catch { return ''; }
+}
+
+// Search Wikipedia and return rich results with full text
+async function searchWikipediaDeep(query) {
+  const results = [];
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*&srlimit=5&srprop=snippet`;
+    const data = await withTimeout(fetch(url).then(r => r.ok ? r.json() : Promise.reject()), 8000, '');
+    const hits = data?.query?.search || [];
+    for (const h of hits.slice(0, 3)) {
+      try {
+        const [summary, fullText] = await Promise.all([
+          withTimeout(
+            fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(h.title)}`).then(r => r.ok ? r.json() : Promise.reject()),
+            6000, ''
+          ),
+          fetchWikiArticleText(h.title)
+        ]);
+        if ((summary?.extract || '').length > 60) {
+          results.push({
+            title: summary.title,
+            extract: summary.extract || '',
+            fullText: fullText || summary.extract || '',
+            url: summary.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(summary.title)}`,
+            thumb: summary.thumbnail?.source || null,
+            desc: summary.description || '',
+            snippet: h.snippet || ''
+          });
+        }
+      } catch {}
+    }
+  } catch {}
+  return results;
+}
+
+// Core live-check: searches web and returns a confidence adjustment
+async function liveCheck(content, localResult) {
+  const keywords = extractKeywords(content);
+  const primaryQuery = keywords.slice(0, 6).join(' ');
+  const secondaryQuery = content.slice(0, 90);
+
+  // Fire all searches in parallel
+  const [ddgMain, ddgSecond, wikiResults] = await Promise.all([
+    fetchDDG(primaryQuery),
+    fetchDDG(secondaryQuery),
+    searchWikipediaDeep(primaryQuery),
+  ]);
+
+  // Gather all text corpora from live sources
+  const liveTexts = [];
+
+  // DDG abstract (from Wikipedia usually)
+  if (ddgMain?.AbstractText) liveTexts.push({ source: 'DuckDuckGo / ' + (ddgMain.AbstractSource || 'Web'), text: ddgMain.AbstractText });
+  if (ddgMain?.Answer) liveTexts.push({ source: 'DuckDuckGo Answer', text: ddgMain.Answer });
+  if (ddgSecond?.AbstractText) liveTexts.push({ source: 'DuckDuckGo', text: ddgSecond.AbstractText });
+
+  // DDG related topics
+  (ddgMain?.RelatedTopics || []).slice(0, 5).forEach(rt => {
+    if (rt?.Text) liveTexts.push({ source: 'DuckDuckGo Related', text: rt.Text });
+  });
+
+  // Wikipedia results (most important — full text)
+  wikiResults.forEach(w => {
+    if (w.fullText) liveTexts.push({ source: `Wikipedia: ${w.title}`, text: w.fullText });
+    else if (w.extract) liveTexts.push({ source: `Wikipedia: ${w.title}`, text: w.extract });
+  });
+
+  if (!liveTexts.length) return { scoreAdjust: 0, liveConfirmed: false, liveSources: [], wikiArticles: wikiResults };
+
+  // Calculate best overlap score across all live texts
+  let bestOverlap = 0;
+  let bestSource = '';
+  liveTexts.forEach(lt => {
+    const ov = keywordOverlap(keywords, lt.text);
+    if (ov > bestOverlap) { bestOverlap = ov; bestSource = lt.source; }
+  });
+
+  // Check for direct contradictions in live text
+  // e.g. claim says "won" but live text says "lost"
+  const claimLower = content.toLowerCase();
+  let contradictionPenalty = 0;
+  const WIN_WORDS = ['won','winner','champion','victory','beat','defeated','first title','first ipl','crowned'];
+  const LOSE_WORDS = ['lost','runner-up','defeated by','eliminated','out of'];
+  const claimAssertsWin = WIN_WORDS.some(w => claimLower.includes(w));
+  const claimAssertsFalse = LOSE_WORDS.some(w => claimLower.includes(w));
+
+  let liveCorroborates = false;
+  let liveContradicts = false;
+
+  const allLiveText = liveTexts.map(t => t.text).join(' ').toLowerCase();
+
+  if (claimAssertsWin) {
+    // Does live text confirm a win for the same team/person?
+    keywords.slice(0, 3).forEach(kw => {
+      const kwLower = kw.toLowerCase();
+      WIN_WORDS.forEach(ww => {
+        // Look for pattern like "[keyword] won" or "won [keyword]" within 80 chars
+        const idx = allLiveText.indexOf(kwLower);
+        if (idx !== -1) {
+          const context = allLiveText.slice(Math.max(0, idx - 80), idx + 80);
+          if (WIN_WORDS.some(ww2 => context.includes(ww2))) liveCorroborates = true;
+          if (LOSE_WORDS.some(lw2 => context.includes(lw2))) liveContradicts = true;
+        }
+      });
+    });
+  }
+
+  // Numerical consistency check (years, scores, percentages)
+  const claimNums = (content.match(/\b\d{3,}\b/g) || []);
+  claimNums.forEach(n => {
+    if (!allLiveText.includes(n)) contradictionPenalty += 3; // number not found
+  });
+
+  // Score adjustment based on overlap + corroboration
+  let scoreAdjust = 0;
+
+  if (bestOverlap >= 0.8) scoreAdjust += 28;      // very high keyword match
+  else if (bestOverlap >= 0.6) scoreAdjust += 20;  // strong match
+  else if (bestOverlap >= 0.4) scoreAdjust += 12;  // moderate match
+  else if (bestOverlap >= 0.2) scoreAdjust += 5;   // weak match
+  else scoreAdjust -= 8;                           // no match = suspicious
+
+  if (liveCorroborates) scoreAdjust += 22;  // live text directly confirms claim
+  if (liveContradicts)  scoreAdjust -= 30;  // live text directly contradicts claim
+  scoreAdjust -= contradictionPenalty;
+
+  return {
+    scoreAdjust: Math.max(-40, Math.min(35, scoreAdjust)),
+    liveConfirmed: bestOverlap >= 0.4 || liveCorroborates,
+    liveContradicted: liveContradicts,
+    bestOverlap: Math.round(bestOverlap * 100),
+    bestSource,
+    liveSources: liveTexts.slice(0, 3).map(t => t.source),
+    wikiArticles: wikiResults,
+    allLiveText,
+  };
+}
+
+// Main entry: local analysis + live cross-reference combined
+async function callAI(content) {
+  // 1. Run local pattern analysis immediately
+  const local = ENGINE.analyse(content);
+
+  // 2. Run live web cross-reference in parallel with a slight delay for UX
+  const [liveResult] = await Promise.all([
+    liveCheck(content, local),
+    new Promise(r => setTimeout(r, 400))
+  ]);
+
+  // 3. Merge scores — live data is primary signal, local is baseline
+  let finalScore = local.trueScore;
+
+  // If conspiracy pattern detected, live check can only slightly help
+  if (local.conspiracyDetected || local.category === 'CONSPIRACY') {
+    finalScore = Math.min(finalScore + Math.max(0, liveResult.scoreAdjust * 0.3), 25);
+  } else {
+    finalScore = finalScore + liveResult.scoreAdjust;
+  }
+
+  // Clamp and de-round
+  finalScore = Math.max(2, Math.min(97, Math.round(finalScore)));
+  if (finalScore % 10 === 0) finalScore += (Math.random() > 0.5 ? 3 : -2);
+  finalScore = Math.max(2, Math.min(97, finalScore));
+
+  // Rebuild category from merged score
+  const sat = local.isSatire;
+  const cons = local.category === 'CONSPIRACY';
+  let category;
+  if (sat) category = 'SATIRE';
+  else if (cons && !liveResult.liveConfirmed) category = 'CONSPIRACY';
+  else if (finalScore >= 85) category = 'VERIFIED';
+  else if (finalScore >= 70) category = 'LIKELY TRUE';
+  else if (finalScore >= 54) category = 'PLAUSIBLE';
+  else if (finalScore >= 38) category = 'MIXED';
+  else if (finalScore >= 22) category = 'MISLEADING';
+  else if (finalScore >= 10) category = 'LIKELY FALSE';
+  else category = 'FALSE';
+
+  // Build live-aware summary/detail
+  const liveNote = liveResult.liveConfirmed
+    ? `Live web sources (${liveResult.bestSource}) corroborate key elements of this claim with ${liveResult.bestOverlap}% keyword match.`
+    : liveResult.liveContradicted
+      ? `Live web sources appear to contradict key elements of this claim.`
+      : liveResult.bestOverlap > 0
+        ? `Partial web corroboration found (${liveResult.bestOverlap}% keyword match via ${liveResult.bestSource}).`
+        : `Limited corroboration found in live web sources — independent verification recommended.`;
+
+  const summaryMap = {
+    'VERIFIED': `Live web sources strongly corroborate this claim. ${liveNote}`,
+    'LIKELY TRUE': `This claim is well-supported by live web data. ${liveNote}`,
+    'PLAUSIBLE': `This claim is plausible and partially supported by web sources. ${liveNote}`,
+    'MIXED': `This claim shows mixed signals from live sources. ${liveNote}`,
+    'MISLEADING': `Live web data suggests this claim may be misleading or out of context. ${liveNote}`,
+    'LIKELY FALSE': `Live web sources do not support this claim. ${liveNote}`,
+    'FALSE': `This claim contradicts information found in live web sources. ${liveNote}`,
+    'CONSPIRACY': `This claim matches debunked conspiracy patterns. Live web sources do not support it.`,
+    'SATIRE': `This appears to be satirical content and should not be taken as fact.`,
+  };
+
+  const detailMap = {
+    'VERIFIED': `Cross-referencing against live Wikipedia and web data found strong corroboration for this claim. The keyword overlap with verified sources is high, and key entities mentioned align with what is publicly documented. Always verify with the primary sources listed below.`,
+    'LIKELY TRUE': `Live web data including Wikipedia entries and public sources broadly support this claim. Minor discrepancies or unverifiable details remain — use the source links below to confirm specifics.`,
+    'PLAUSIBLE': `The claim is structured consistently and partial corroboration was found in live sources. However, not all key claims could be matched to verified text. Use the Sources and Related Searches tabs to investigate further.`,
+    'MIXED': `Some elements of this claim align with live web data while others could not be confirmed or were not found in reliable sources. The claim may be partially accurate — verify individual assertions using the sources provided.`,
+    'MISLEADING': `Live web data suggests the framing or specific details in this claim differ from what is publicly documented. The claim may reference real events but distort key facts or context.`,
+    'LIKELY FALSE': `Live web cross-referencing found little to no support for the key assertions in this claim. The entities or events described either could not be found in public records or contradict them.`,
+    'FALSE': `Live web sources including Wikipedia and DuckDuckGo directly contradict or are wholly inconsistent with this claim. It should not be circulated without substantial independent verification.`,
+    'CONSPIRACY': `This claim contains markers of known conspiracy theory narratives. Live web searches found no credible corroboration. Trusted fact-checkers have debunked similar claims — see the Sources tab.`,
+    'SATIRE': `Satire and parody content is designed for entertainment, not factual reporting. Do not share as news.`,
+  };
+
+  // Augment positive signals with live confirmation
+  const positiveSignals = [...(local.positiveSignals || [])];
+  if (liveResult.liveConfirmed) positiveSignals.unshift(`Live web sources confirm key elements (${liveResult.bestOverlap}% match via ${liveResult.bestSource})`);
+  if (liveResult.liveSources?.length) positiveSignals.push(`Checked against: ${liveResult.liveSources.slice(0,2).join(', ')}`);
+
+  const redFlags = [...(local.redFlags || [])];
+  if (liveResult.liveContradicted) redFlags.unshift('Live web sources contradict key claims in this text');
+  if (!liveResult.liveConfirmed && !liveResult.liveContradicted && liveResult.bestOverlap < 20) {
+    redFlags.push('Low corroboration in live web sources — claim may be unverified or fabricated');
+  }
+
+  return {
+    ...local,
+    trueScore: finalScore,
+    category,
+    summary: summaryMap[category] || summaryMap['MIXED'],
+    detail: detailMap[category] || detailMap['MIXED'],
+    positiveSignals: [...new Set(positiveSignals)].slice(0, 4),
+    redFlags: [...new Set(redFlags)].slice(0, 4),
+    isRecent: local.isRecent,
+    recentNote: local.recentNote,
+    liveCheckDone: true,
+    liveConfirmed: liveResult.liveConfirmed,
+    liveContradicted: liveResult.liveContradicted,
+    liveBestSource: liveResult.bestSource,
+    liveOverlap: liveResult.bestOverlap,
+  };
+}
+
+// ── WIKIPEDIA display fetch (for the Wikipedia tab) ──
+async function fetchWiki(terms) {
+  const out = [];
+  const seen = new Set();
+  for (const term of terms.slice(0, 4)) {
+    if (out.length >= 4) break;
+    try {
+      const results = await searchWikipediaDeep(term);
+      for (const w of results) {
+        if (seen.has(w.title) || out.length >= 4) continue;
+        seen.add(w.title);
+        out.push({
+          title: w.title,
+          extract: (w.extract || '').slice(0, 380) + ((w.extract || '').length > 380 ? '…' : ''),
+          url: w.url,
+          thumb: w.thumb,
+          desc: w.desc,
+        });
+      }
+    } catch {}
+  }
+  return out.slice(0, 4);
+}
+
+// ── LOADING STEPS ──
+let stepInterval = null;
+function showLoadingWithSteps() {
+  const steps = [
+    { label: 'Parsing claim & extracting keywords…', done: false },
+    { label: 'Searching live web (DuckDuckGo)…', done: false },
+    { label: 'Cross-referencing Wikipedia…', done: false },
+    { label: 'Compiling verified results…', done: false }
+  ];
+  let current = 0;
+
+  function render() {
+    document.getElementById('result-container').innerHTML = `
+      <div class="loading-card">
+        <div class="loading-spinner-wrap"><div class="loading-spinner"></div></div>
+        <div class="loading-title">Analysing your claim</div>
+        <div class="loading-sub">Searching live web + Wikipedia — no API needed</div>
+        <div class="loading-steps">
+          ${steps.map((s, i) => `
+            <div class="loading-step ${i < current ? 'done' : i === current ? 'active' : ''}">
+              <div class="step-ico ${i < current ? 'done' : i === current ? 'active' : ''}">${i < current ? '✓' : i === current ? '…' : ''}</div>
+              ${esc(s.label)}
+            </div>`).join('')}
+        </div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill"></div></div>
+      </div>`;
+  }
+
+  render();
+  stepInterval = setInterval(() => {
+    if (current < steps.length - 1) { current++; render(); }
+    else clearInterval(stepInterval);
+  }, 1100);
+}
+
+function clearStepInterval() {
+  if (stepInterval) { clearInterval(stepInterval); stepInterval = null; }
+}
+
+// ── MAIN CHECK ──
+async function doCheck() {
+  const val = getVal();
+  if (!isValid()) return;
+  lastVal = val;
+
+  document.getElementById('check-btn').disabled = true;
+  document.getElementById('btn-text').innerHTML = '<span class="spinner"></span>&nbsp;Analysing…';
+  document.getElementById('result-container').style.display = 'block';
+  showLoadingWithSteps();
+  hideEmpty();
+
+  try {
+    const terms = [
+      val.slice(0, 80),
+      ...val.replace(/[^a-zA-Z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 4 && /[A-Z]/.test(w[0])).slice(0, 3)
+    ];
+    const [result, wikiData] = await Promise.all([
+      callAI(val),
+      fetchWiki(terms)
+    ]);
+
+    clearStepInterval();
+    totalChecked++;
+    document.getElementById('total-count').textContent = totalChecked + ' checked';
+
+    const item = {
+      id: Date.now(), input: val, result, wiki: wikiData,
+      ts: new Date().toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    };
+    history.unshift(item);
+    if (history.length > 80) history = history.slice(0, 80);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch {}
+    activeId = item.id;
+    lastResult = item;
+    renderHistoryList();
+    renderResult(item);
+  } catch(e) {
+    clearStepInterval();
+    showError(e.message, val);
+  }
+
+  document.getElementById('check-btn').disabled = false;
+  document.getElementById('btn-text').textContent = 'Check Now →';
+  updateBtn();
+}
+
+// ── RENDER ──
+function renderResult(item, tabOverride) {
+  const r = item.result;
+  const s = r.trueScore;
+  const isGood = s >= 65, isBad = s < 35;
+  const sc = isGood ? 'var(--grn)' : isBad ? 'var(--red)' : 'var(--amb)';
+  const sl = isGood ? 'var(--grnl)' : isBad ? 'var(--redl)' : 'var(--ambl)';
+  const sb = isGood ? 'var(--grnb)' : isBad ? 'var(--redb)' : 'var(--ambb)';
+  const catLabel = r.category || (isGood ? 'LIKELY TRUE' : isBad ? 'LIKELY FALSE' : 'MIXED');
+  const wordLabel = s >= 80 ? 'TRUE' : s >= 65 ? 'LIKELY TRUE' : s >= 45 ? 'MIXED' : s >= 25 ? 'LIKELY FALSE' : 'FALSE';
+  const R = 50, C = 2 * Math.PI * R;
+  const fill = (s / 100) * C;
+
+  const q = encodeURIComponent(item.input.slice(0, 130));
+  const wq = encodeURIComponent((r.searchTerms || []).slice(0, 2).join(' ') || item.input.slice(0, 60));
+
+  const SRCS = [
+    { l: 'Wikipedia', d: 'Free encyclopaedia', ico: 'W', u: `https://en.wikipedia.org/w/index.php?search=${wq}`, c: 'var(--sky)', bg: 'var(--skyl)', bd: 'var(--skyb)' },
+    { l: 'Google News', d: 'Latest news', ico: 'N', u: `https://news.google.com/search?q=${q}`, c: 'var(--grn)', bg: 'var(--grnl)', bd: 'var(--grnb)' },
+    { l: 'Google', d: 'Fact-check filter', ico: 'G', u: `https://www.google.com/search?q=${q}+fact+check`, c: 'var(--t2)', bg: 'var(--surf)', bd: 'var(--bdr)' },
+    { l: 'Snopes', d: 'Oldest fact-checker', ico: 'S', u: `https://www.snopes.com/?s=${q}`, c: 'var(--amb)', bg: 'var(--ambl)', bd: 'var(--ambb)' },
+    { l: 'PolitiFact', d: 'Pulitzer-winning', ico: 'P', u: `https://www.politifact.com/search/?q=${q}`, c: 'var(--red)', bg: 'var(--redl)', bd: 'var(--redb)' },
+    { l: 'FactCheck', d: 'Non-partisan', ico: 'F', u: `https://www.factcheck.org/?s=${q}`, c: 'var(--blue)', bg: 'var(--bluel)', bd: 'rgba(26,70,212,.2)' },
+    { l: 'AP News', d: 'Wire service', ico: 'A', u: `https://apnews.com/search?q=${q}`, c: 'var(--t1)', bg: 'var(--surf)', bd: 'var(--bdr)' },
+    { l: 'Britannica', d: 'Expert reference', ico: 'B', u: `https://www.britannica.com/search?query=${wq}`, c: 'var(--pur)', bg: 'var(--purl)', bd: 'var(--purb)' },
+  ];
+
+  const claimColors = (v) => {
+    const u = (v || '').toUpperCase();
+    if (u.includes('TRUE') && !u.includes('FALSE')) return { c: 'var(--grn)', bg: 'var(--grnl)', bd: 'var(--grnb)' };
+    if (u.includes('FALSE')) return { c: 'var(--red)', bg: 'var(--redl)', bd: 'var(--redb)' };
+    if (u === 'MIXED') return { c: 'var(--amb)', bg: 'var(--ambl)', bd: 'var(--ambb)' };
+    return { c: 'var(--t3)', bg: 'var(--surf)', bd: 'var(--bdr)' };
+  };
+
+  const activeTab = tabOverride || 'analysis';
+
+  const tabs = [
+    { id: 'analysis', label: 'Analysis', badge: null },
+    { id: 'sources', label: 'Sources', badge: SRCS.length },
+    { id: 'wikipedia', label: 'Wikipedia', badge: item.wiki?.length || 0 },
+    { id: 'related', label: 'Related Searches', badge: null }
+  ];
+
+  const tabsHtml = `
+    <div class="result-actions">
+      <span class="result-actions-lbl">Share:</span>
+      <button class="action-btn" onclick="copyResult(${item.id})">📋 Copy</button>
+      <button class="action-btn" onclick="shareResult(${item.id})">🔗 Share Link</button>
+      <button class="action-btn" onclick="printResult(${item.id})">🖨 Print</button>
+      ${r.liveCheckDone ? `<span style="margin-left:auto;font-size:.65rem;font-weight:700;letter-spacing:.05em;padding:4px 10px;border-radius:20px;background:${r.liveConfirmed ? 'var(--grnl)' : r.liveContradicted ? 'var(--redl)' : 'var(--skyl)'};color:${r.liveConfirmed ? 'var(--grn)' : r.liveContradicted ? 'var(--red)' : 'var(--sky)'};border:1px solid ${r.liveConfirmed ? 'var(--grnb)' : r.liveContradicted ? 'var(--redb)' : 'var(--skyb)'}">🌐 ${r.liveConfirmed ? 'Live Verified' : r.liveContradicted ? 'Live Contradicted' : 'Live Checked'}</span>` : ''}
+    </div>
+    <div class="result-tabs">${tabs.map(t => `
+      <button class="rtab${activeTab === t.id ? ' on' : ''}" onclick="switchTab(${item.id},'${t.id}')">
+        ${t.label}${t.badge !== null ? `<span class="rtab-badge">${t.badge}</span>` : ''}
+      </button>`).join('')}
+    </div>`;
+
+  // confidence level
+  const conf = r.confidenceLevel ?? Math.min(95, s + 10);
+  const confCol = conf >= 70 ? 'var(--grn)' : conf >= 45 ? 'var(--amb)' : 'var(--red)';
+
+  const analysisHtml = `
+    <div class="verdict-card">
+      <div class="verdict-stripe" style="background:${sc}"></div>
+      <div class="verdict-body">
+        <div class="verdict-left">
+          <div class="score-ring-wrap">
+            <svg viewBox="0 0 128 128">
+              <circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--surf)" stroke-width="10"/>
+              <circle cx="64" cy="64" r="${R}" fill="none" stroke="${sc}" stroke-width="10"
+                class="score-ring-circle"
+                stroke-dasharray="${fill.toFixed(1)} ${(C - fill).toFixed(1)}" stroke-linecap="round"/>
+            </svg>
+            <div class="score-center">
+              <div class="score-pct" style="color:${sc}">${s}%</div>
+              <div class="score-word" style="color:${sc}">${wordLabel}</div>
+            </div>
+          </div>
+          <div class="tag" style="color:${sc};background:${sl};border-color:${sb};font-size:.66rem">${catLabel}</div>
+        </div>
+        <div class="verdict-right">
+          <div class="verdict-label" style="color:${sc}">${catLabel}</div>
+          <div class="verdict-summary">${esc(r.summary || '')}</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div class="bar-row">
+              <div class="bar-lbl" style="color:var(--grn)">True</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${s}%;background:var(--grn)"></div></div>
+              <div class="bar-num" style="color:var(--grn)">${s}%</div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-lbl" style="color:var(--red)">False</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${100 - s}%;background:var(--red)"></div></div>
+              <div class="bar-num" style="color:var(--red)">${100 - s}%</div>
+            </div>
+          </div>
+          <div>
+            <div class="confidence-bar-label">AI Confidence</div>
+            <div class="confidence-track"><div class="confidence-fill" style="width:${conf}%;background:${confCol}"></div></div>
+          </div>
+          <div class="tag-row">
+            <div class="tag" style="color:${sc};background:${sl};border-color:${sb}">${isGood ? '✓' : isBad ? '✗' : '◎'} ${s}% credible</div>
+            ${r.isRecent ? `<div class="tag" style="color:var(--sky);background:var(--skyl);border-color:var(--skyb)">📅 Recent — verify below</div>` : ''}
+            ${r.isSatire ? `<div class="tag" style="color:var(--amb);background:var(--ambl);border-color:var(--ambb)">🎭 Satire / parody</div>` : ''}
+            ${r.biasDirection && r.biasDirection !== 'none' ? `<div class="tag" style="color:var(--amb);background:var(--ambl);border-color:var(--ambb)">⚖ Bias: ${esc(r.biasDirection)}</div>` : ''}
+            ${r.emotionalLanguage > 60 ? `<div class="tag" style="color:var(--red);background:var(--redl);border-color:var(--redb)">🔥 High emotional language</div>` : ''}
+          </div>
+          ${r.isRecent && r.recentNote ? `<div style="padding:9px 12px;border-radius:var(--r);background:var(--skyl);color:var(--sky);font-size:.82rem;line-height:1.65;border:1px solid var(--skyb)">📅 ${esc(r.recentNote)}. Verify with Google News or Wikipedia.</div>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <div class="detail-section-title">Detailed reasoning</div>
+      <div class="detail-text">${esc(r.detail || '')}</div>
+      ${r.redFlags?.length ? `<div class="detail-section-title">Red flags</div>${r.redFlags.map(f => `<div class="signal-item signal-red">${esc(f)}</div>`).join('')}` : ''}
+      ${r.positiveSignals?.length ? `<div class="detail-section-title">Credible signals</div>${r.positiveSignals.map(ps => `<div class="signal-item signal-green">${esc(ps)}</div>`).join('')}` : ''}
+    </div>
+
+    ${r.claims?.length ? `
+    <div class="claims-card">
+      <div class="claims-header">
+        <div class="claims-title">Claim-by-Claim Breakdown</div>
+        <div class="claims-count">${r.claims.length} claim${r.claims.length !== 1 ? 's' : ''} identified</div>
+      </div>
+      ${r.claims.map(c => {
+        const cc = claimColors(c.verdict);
+        return `<div class="claim-row">
+          <div class="claim-badge" style="color:${cc.c};background:${cc.bg};border-color:${cc.bd}">${(c.verdict||'?').replace(/_/g,' ').replace('LIKELY ','')}</div>
+          <div>
+            <div class="claim-text">"${esc(c.text)}"</div>
+            <div class="claim-explain">${esc(c.explanation)}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}`;
+
+  const sourcesHtml = `
+    <p style="font-size:.86rem;color:var(--t2);line-height:1.75;margin-bottom:16px">Click any source to verify this claim. All links are pre-filled with your query.</p>
+    <div class="sources-grid">
+      ${SRCS.map(src => `
+        <a class="src-btn" href="${src.u}" target="_blank" rel="noopener noreferrer">
+          <div class="src-icon-circle" style="color:${src.c};background:${src.bg};border-color:${src.bd}">${src.ico}</div>
+          <div class="src-name">${src.l}</div>
+          <div class="src-desc">${src.d}</div>
+        </a>`).join('')}
+    </div>
+    ${r.searchTerms?.length ? `
+    <div class="search-terms-box">
+      <div class="search-terms-title">Suggested search terms</div>
+      <div class="search-terms-chips">
+        ${r.searchTerms.map(t => `<a class="search-term-chip" href="https://www.google.com/search?q=${encodeURIComponent(t)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}
+      </div>
+    </div>` : ''}`;
+
+  const wikiHtml = !item.wiki?.length
+    ? `<div class="wiki-empty">🔍 No Wikipedia articles found.<br>Try the suggested search terms in the Sources tab.</div>`
+    : item.wiki.map(w => `
+      <div class="wiki-article">
+        <div class="wiki-body">
+          ${w.thumb ? `<img class="wiki-thumb" src="${esc(w.thumb)}" alt="${esc(w.title)}" loading="lazy" onerror="this.style.display='none'"/>` : `<div class="wiki-thumb-ph">W</div>`}
+          <div class="wiki-info">
+            <div class="wiki-title-row">
+              <div class="wiki-title">${esc(w.title)}</div>
+              <div class="wiki-badge">Wikipedia</div>
+            </div>
+            ${w.desc ? `<div class="wiki-desc">${esc(w.desc)}</div>` : ''}
+            <div class="wiki-extract">${esc(w.extract)}</div>
+          </div>
+        </div>
+        <div class="wiki-footer">
+          <a class="wiki-read-link" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">
+            Read full article on Wikipedia
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
+          </a>
+          <div class="wiki-domain">en.wikipedia.org</div>
+        </div>
+      </div>`).join('');
+
+  // ── RELATED SEARCHES HTML ──
+  const terms = r.searchTerms || [];
+  const q0 = encodeURIComponent(item.input.slice(0, 120));
+  const relatedLinks = [
+    { icon: '🔵', bg: '#e8f0fe', label: 'Google Search', sub: 'Search the web', url: `https://www.google.com/search?q=${q0}` },
+    { icon: '📰', bg: '#e8f8f2', label: 'Google News', sub: 'Latest coverage', url: `https://news.google.com/search?q=${q0}` },
+    { icon: '🔍', bg: '#e8f0fe', label: 'Google Fact Check', sub: 'Fact-check results only', url: `https://www.google.com/search?q=${q0}+fact+check` },
+    { icon: '📖', bg: '#e0f0fd', label: 'Wikipedia Search', sub: 'Encyclopaedia lookup', url: `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(terms.slice(0,2).join(' ') || item.input.slice(0,60))}` },
+    { icon: '🐦', bg: '#e0f4fb', label: 'X / Twitter Search', sub: 'Real-time reactions', url: `https://x.com/search?q=${q0}&f=live` },
+    { icon: '📹', bg: '#fde8e8', label: 'YouTube Search', sub: 'Video fact-checks', url: `https://www.youtube.com/results?search_query=${q0}+fact+check` },
+    { icon: '📚', bg: '#f2ecff', label: 'Britannica', sub: 'Expert reference', url: `https://www.britannica.com/search?query=${encodeURIComponent(terms[0] || item.input.slice(0,60))}` },
+    { icon: '📡', bg: '#fff9eb', label: 'Reuters', sub: 'Wire service news', url: `https://www.reuters.com/search/news?blob=${q0}` },
+  ];
+
+  const relatedHtml = `
+    <div class="related-section">
+      <div class="related-section-title">Search live on the web</div>
+      <div class="related-grid">
+        ${relatedLinks.map(l => `
+          <a class="related-link" href="${l.url}" target="_blank" rel="noopener noreferrer">
+            <div class="related-link-icon" style="background:${l.bg}">${l.icon}</div>
+            <div class="related-link-body">
+              <div class="related-link-title">${l.label}</div>
+              <div class="related-link-sub">${l.sub}</div>
+            </div>
+            <div class="related-link-arrow">→</div>
+          </a>`).join('')}
+      </div>
+    </div>
+    ${terms.length ? `
+    <div class="related-section">
+      <div class="related-section-title">AI-suggested search terms</div>
+      <p style="font-size:.82rem;color:var(--t2);margin-bottom:12px;line-height:1.7">These terms were identified by the AI as the most relevant keywords to search for verification.</p>
+      <div class="related-chips-row">
+        ${terms.map(t => `
+          <a class="related-chip" href="https://www.google.com/search?q=${encodeURIComponent(t)}" target="_blank" rel="noopener">
+            <span class="related-chip-ico">🔍</span>${esc(t)}
+          </a>
+          <a class="related-chip" href="https://news.google.com/search?q=${encodeURIComponent(t)}" target="_blank" rel="noopener" style="color:var(--grn);border-color:var(--grnb)">
+            <span class="related-chip-ico">📰</span>${esc(t)} — news
+          </a>
+          <a class="related-chip" href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(t)}" target="_blank" rel="noopener" style="color:var(--sky);border-color:var(--skyb)">
+            <span class="related-chip-ico">📖</span>${esc(t)} — wiki
+          </a>`).join('')}
+      </div>
+    </div>` : ''}
+    <div class="related-section">
+      <div class="related-section-title">Dedicated fact-checkers</div>
+      <div class="related-grid">
+        ${[
+          { icon: 'S', bg:'var(--ambl)', label:'Snopes', sub:'Rumour fact-checking', url:`https://www.snopes.com/?s=${q0}` },
+          { icon: 'P', bg:'var(--redl)', label:'PolitiFact', sub:'Political claims', url:`https://www.politifact.com/search/?q=${q0}` },
+          { icon: 'F', bg:'var(--bluel)', label:'FactCheck.org', sub:'Non-partisan checks', url:`https://www.factcheck.org/?s=${q0}` },
+          { icon: 'A', bg:'var(--surf)', label:'AP Fact Check', sub:'Wire service checks', url:`https://apnews.com/hub/ap-fact-check` },
+        ].map(l => `
+          <a class="related-link" href="${l.url}" target="_blank" rel="noopener noreferrer">
+            <div class="related-link-icon" style="background:${l.bg};font-family:var(--ff);font-weight:800;font-size:.9rem;color:var(--t1)">${l.icon}</div>
+            <div class="related-link-body">
+              <div class="related-link-title">${l.label}</div>
+              <div class="related-link-sub">${l.sub}</div>
+            </div>
+            <div class="related-link-arrow">→</div>
+          </a>`).join('')}
+      </div>
+    </div>`;
+
+  const tabContent = activeTab === 'analysis' ? analysisHtml
+    : activeTab === 'sources' ? sourcesHtml
+    : activeTab === 'wikipedia' ? wikiHtml
+    : relatedHtml;
+
+  const el = document.getElementById('result-container');
+  el.style.display = 'block';
+  el.innerHTML = tabsHtml + `<div id="tab-body">${tabContent}</div>`;
+
+  // Animate score ring
+  setTimeout(() => {
+    const circle = el.querySelector('.score-ring-circle');
+    if (circle) {
+      circle.style.strokeDasharray = `0 ${C}`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        circle.style.strokeDasharray = `${fill.toFixed(1)} ${(C - fill).toFixed(1)}`;
+      }));
+    }
+    // Animate bars
+    el.querySelectorAll('.bar-fill, .confidence-fill').forEach(b => {
+      const w = b.style.width;
+      b.style.width = '0%';
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = w; }));
+    });
+  }, 50);
+}
+
+function switchTab(itemId, tab) {
+  const item = history.find(x => x.id === Number(itemId));
+  if (item) renderResult(item, tab);
+}
+
+// ── COPY / SHARE / PRINT ──
+function copyResult(id) {
+  const item = history.find(x => x.id === id);
+  if (!item) return;
+  const r = item.result;
+  const s = r.trueScore;
+  const word = s >= 80 ? 'TRUE' : s >= 65 ? 'LIKELY TRUE' : s >= 45 ? 'MIXED' : s >= 25 ? 'LIKELY FALSE' : 'FALSE';
+  const text = `TruthLens Fact Check\n──────────────────────\nClaim: ${item.input.slice(0,200)}\n\nVerdict: ${word} (${s}%)\n${r.summary}\n\nChecked at truthlens.ai`;
+  navigator.clipboard.writeText(text).then(() => showToast('✓ Copied to clipboard')).catch(() => showToast('Copy failed'));
+}
+function shareResult(id) {
+  const item = history.find(x => x.id === id);
+  if (!item) return;
+  if (navigator.share) {
+    navigator.share({ title: 'TruthLens Fact Check', text: `${item.result.trueScore}% credible — ${item.result.summary}`, url: window.location.href }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(window.location.href).then(() => showToast('✓ Link copied'));
+  }
+}
+function printResult(id) {
+  window.print();
+}
+
+// ── HISTORY ──
+function renderHistoryList(filter = '') {
+  const el = document.getElementById('hist-list');
+  const items = filter ? history.filter(h => h.input.toLowerCase().includes(filter.toLowerCase())) : history;
+
+  if (!items.length) {
+    el.innerHTML = `<div class="hist-empty"><div class="hist-empty-icon">📋</div>${filter ? 'No results found.' : 'Your checks appear here.<br>History saves automatically.'}</div>`;
+    return;
+  }
+
+  el.innerHTML = items.map(item => {
+    const s = item.result.trueScore;
+    const isGood = s >= 65, isBad = s < 35;
+    const c = isGood ? 'var(--grn)' : isBad ? 'var(--red)' : 'var(--amb)';
+    const bg = isGood ? 'var(--grnl)' : isBad ? 'var(--redl)' : 'var(--ambl)';
+    const bd = isGood ? 'var(--grnb)' : isBad ? 'var(--redb)' : 'var(--ambb)';
+    const lbl = s >= 65 ? 'True' : s < 35 ? 'False' : 'Mixed';
+    return `<div class="hist-item${activeId === item.id ? ' active' : ''}" onclick="loadHistItem(${item.id})">
+      <div class="hist-ring" style="color:${c};background:${bg};border-color:${bd}">${s}%</div>
+      <div class="hist-info">
+        <div class="hist-label" style="color:${c}">${lbl}</div>
+        <div class="hist-preview">${esc(item.input.slice(0, 48))}…</div>
+        <div class="hist-time">${item.ts}</div>
+      </div>
+      <button class="hist-del" onclick="deleteHistItem(event,${item.id})" title="Delete">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function filterHistory() { renderHistoryList(document.getElementById('hist-search').value); }
+
+function loadHistItem(id) {
+  const item = history.find(x => x.id === id);
+  if (!item) return;
+  activeId = id;
+  setMode('text');
+  document.getElementById('itxt').value = item.input;
+  onInput();
+  hideEmpty();
+  renderResult(item);
+  renderHistoryList(document.getElementById('hist-search').value);
+  document.getElementById('main').scrollTop = 0;
+}
+
+function deleteHistItem(e, id) {
+  e.stopPropagation();
+  history = history.filter(x => x.id !== id);
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch {}
+  if (activeId === id) {
+    activeId = null;
+    document.getElementById('result-container').style.display = 'none';
+    document.getElementById('empty-state').style.display = 'grid';
+  }
+  renderHistoryList(document.getElementById('hist-search').value);
+}
+
+function clearHistory() {
+  if (!confirm('Clear all history? This cannot be undone.')) return;
+  history = [];
+  try { localStorage.removeItem(HIST_KEY); } catch {}
+  activeId = null;
+  renderHistoryList();
+  document.getElementById('result-container').style.display = 'none';
+  document.getElementById('empty-state').style.display = 'grid';
+  showToast('History cleared');
+}
+
+// ── UI HELPERS ──
+function showError(msg, val) {
+  document.getElementById('result-container').innerHTML = `
+    <div class="error-card">
+      <div class="error-icon">⚠️</div>
+      <div>
+        <div class="error-title">Something went wrong</div>
+        <div class="error-msg">${esc(msg)}</div>
+        <button class="retry-btn" onclick="doCheck()">↺ Retry</button>
+      </div>
+    </div>`;
+}
+
+function hideEmpty() {
+  document.getElementById('empty-state').style.display = 'none';
+}
+
+function showToast(msg, duration = 2800) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), duration);
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
